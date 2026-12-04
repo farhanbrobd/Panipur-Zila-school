@@ -69,6 +69,8 @@ ${P} .nt-can{color:#c0392b;font-weight:700;text-align:center;margin:8px 0}
 ${P} .nt-sub{margin:16px 0 10px;font-size:16.5px;line-height:1.7}
 ${P} .nt-sub b{border-bottom:1.5px solid #c9a24a;padding-bottom:1px}
 ${P} .nt-sub small{font-size:12.5px;color:#555;font-weight:400}
+${P} .nt-fb{white-space:pre-line}
+${P} .nt-rich:not(:empty)+.nt-fb{display:none}
 ${P} .nt-body{flex:1 0 auto;line-height:2;font-size:15px;text-align:justify;min-height:55mm}
 ${P} .nt-ft{margin-top:18px;padding-top:7px;border-top:.8px solid #c9a24a;font-size:12px;color:#333}
 ${P} .nt-pg{text-align:center;font-size:12px;color:#444;margin-top:8px}
@@ -123,7 +125,7 @@ ${P} .cv .sg{width:100%;margin-top:30px}
     return `<div class="sheet nt">${hdr(lg, 'নোটিশ')}
 <div class="nt-meta"><span data-memo><b>স্মারক নং:</b> {{memo}}</span><span><b>তারিখ:</b> {{date}}</span></div>
 <div class="nt-sub"><b>বিষয়: {{title}}</b> <small data-cls>({{cls}})</small></div>
-<div class="nt-body">{{bodyHtml}}</div>
+<div class="nt-body"><div class="nt-rich">{{bodyHtml}}</div><div class="nt-fb">{{body}}</div></div>
 <div class="sg">${sg('সহকারী প্রধান শিক্ষক', S.cfg.asst, 'asstSig', !!S.cfg.asstSig)}${sg('প্রধান শিক্ষক', S.cfg.head, 'headSig', !!S.cfg.headSig)}</div>
 ${FOOT}</div>`;
   }
