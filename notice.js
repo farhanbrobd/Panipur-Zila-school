@@ -51,7 +51,7 @@
 
   /* ===== নকশা: স্ক্রিন, প্রিন্ট ও মূল ওয়েবসাইটের চিঠি — সবই একই নকশা (nt-*) ===== */
   const ntCss = (P) => `
-${P}{font-family:'Noto Serif Bengali','Hind Siliguri','Kalpurush',serif;font-weight:500;font-variant-numeric:lining-nums;background:#fff;color:#1b1f33;box-sizing:border-box;position:relative;padding:12mm 12mm 9mm;border:1.6px solid #2b3aa8;outline:.8px solid #c9a24a;outline-offset:-7px;border-radius:3px;display:flex;flex-direction:column;line-height:1.5;max-width:820px;margin:0 auto 14px;overflow:visible;font-size:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+${P}{font-family:'Noto Serif Bengali','SolaimanLipi','Kalpurush',serif;font-weight:500;font-variant-numeric:lining-nums;background:#fff;color:#1b1f33;box-sizing:border-box;position:relative;padding:12mm 12mm 9mm;border:1.6px solid #2b3aa8;outline:.8px solid #c9a24a;outline-offset:-7px;border-radius:3px;display:flex;flex-direction:column;line-height:1.5;max-width:820px;margin:0 auto 14px;overflow:visible;font-size:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 ${P} *{box-sizing:border-box}
 ${P} .nt-hd{display:flex;align-items:center;gap:14px;padding-bottom:10px;border-bottom:2px solid #2b3aa8;position:relative;margin-bottom:8px}
 ${P} .nt-hd:after{content:"";position:absolute;left:0;right:0;bottom:-6px;border-bottom:.8px solid #c9a24a}
