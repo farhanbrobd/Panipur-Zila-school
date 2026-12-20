@@ -127,7 +127,7 @@ ${P} .cv .sg{width:100%;margin-top:30px}
     return `<div class="sheet nt">${hdr(lg, 'নোটিশ')}
 <div class="nt-meta"><span data-memo><b>স্মারক নং:</b> {{memo}}</span><span><b>তারিখ:</b> {{date}}</span></div>
 <div class="nt-sub"><b>বিষয়: {{title}}</b> <small data-cls>({{cls}})</small></div>
-<div class="nt-body" style="white-space:pre-line">{{body}}</div>
+<div class="nt-body">{{bodyHtml}}</div>
 <div class="sg">${sg('সহকারী প্রধান শিক্ষক', S.cfg.asst, 'asstSig', !!S.cfg.asstSig)}${sg('প্রধান শিক্ষক', S.cfg.head, 'headSig', !!S.cfg.headSig)}</div>
 ${FOOT}</div>`;
   }
@@ -143,7 +143,7 @@ ${FOOT}</div>`;
   }
   async function nPub() {
     if (!OWN) return 'শুধু মালিক অ্যাকাউন্ট থেকে মূল ওয়েবসাইটে প্রকাশ হয়; রেজিস্টারে সেভ হয়েছে।';
-    const mk = n => ({ id: n.id, serial: n.serial, memo: n.memo || '', date: n.date, dateL: fdt(n.date), title: n.title, body: n.body, cat: n.cat, cls: norm(n.cls), clsLabel: clsL(n.cls), copy: n.copy !== undefined ? n.copy : DEFAULT_COPY });
+    const mk = n => ({ id: n.id, serial: n.serial, memo: n.memo || '', date: n.date, dateL: fdt(n.date), title: n.title, body: n.body, bodyHtml: bodyHtml(n.body), cat: n.cat, cls: norm(n.cls), clsLabel: clsL(n.cls) });
     const sign = { head: S.cfg.head || '', asst: S.cfg.asst || '', headSig: S.cfg.headSig || '', asstSig: S.cfg.asstSig || '' };
     /* বাতিলকৃত ও ইন-হাউস (শুধুমাত্র শিক্ষকদের) নোটিশ মূল ওয়েবসাইটে যাবে না */
     let items = NC.list.filter(n => !n.cancelled && !n.inHouse).slice(0, 100).map(mk);
