@@ -238,7 +238,31 @@ ${FOOT}</div>`;
   async function nLoad() {
     try {
       const q = await COLL().get();
-      NC.list = q.docs.map(d => d.data()).sort((a, b) => (b.serial || 0) - (a.serial || 0));
+      NC.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.serial || 0) - (a.serial || 0));
+      /* যদি CO('notices') খালি থাকে, তবে publishedMeta/notices থেকে নিরাপদে পড়ে দেখাবে */
+      if (!NC.list.length) {
+        const pub = await DB.collection('publishedMeta').doc('notices').get();
+        const pi = (pub.exists && pub.data().items) || [];
+        if (pi.length) {
+          NC.list = pi.map((x, idx) => ({
+            id: String(x.id || Date.now() + idx),
+            serial: x.serial || (pi.length - idx),
+            memo: x.memo || '',
+            date: x.date || tdy(),
+            title: x.title || '',
+            ref: x.ref || '',
+            body: x.body || '',
+            cat: x.cat || 'General',
+            cls: norm(x.cls),
+            inHouse: false,
+            copy: x.copy !== undefined ? x.copy : DEFAULT_COPY,
+            copyStyle: x.copyStyle || 'num',
+            pageMode: x.pageMode || 'auto',
+            cancelled: false
+          })).sort((a, b) => (b.serial || 0) - (a.serial || 0));
+          console.info('CO("notices") খালি ছিল; publishedMeta/notices থেকে ' + pi.length + 'টি নোটিশ দেখানো হচ্ছে।');
+        }
+      }
     } catch (e) {
       alert('নোটিশ রেজিস্টার আনা যায়নি: ' + e.message + (e.code == 'permission-denied' ? '\n(Firestore Rules-এ "notices" কালেকশনের অনুমতি লাগবে)' : ''));
     }
@@ -246,6 +270,7 @@ ${FOOT}</div>`;
   }
   async function nPub() {
     if (!OWN) return 'শুধু মালিক অ্যাকাউন্ট থেকে মূল ওয়েবসাইটে প্রকাশ হয়; রেজিস্টারে সেভ হয়েছে।';
+    if (!NC.list.length) return '⚠ রেজিস্টার খালি! নিরাপত্তার জন্য মূল ওয়েবসাইট আপডেট করা হয়নি।';
     const mk = n => ({
       id: n.id,
       serial: n.serial,
