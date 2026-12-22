@@ -127,7 +127,7 @@ ${P} .cv .sg{width:100%;margin-top:30px}
     return `<div class="sheet nt">${hdr(lg, 'নোটিশ')}
 <div class="nt-meta"><span data-memo><b>স্মারক নং:</b> {{memo}}</span><span><b>তারিখ:</b> {{date}}</span></div>
 <div class="nt-sub"><b>বিষয়: {{title}}</b> <small data-cls>({{cls}})</small></div>
-<div class="nt-body">{{bodyHtml}}</div>
+<div class="nt-body" style="white-space:pre-line">{{body}}</div>
 <div class="sg">${sg('সহকারী প্রধান শিক্ষক', S.cfg.asst, 'asstSig', !!S.cfg.asstSig)}${sg('প্রধান শিক্ষক', S.cfg.head, 'headSig', !!S.cfg.headSig)}</div>
 ${FOOT}</div>`;
   }
