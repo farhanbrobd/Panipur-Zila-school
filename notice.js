@@ -196,6 +196,21 @@ ${P} .cv .sg{width:100%;margin-top:30px}
 .nt-cbox .nt-chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
 .nt-cbox .nt-chips button{font-size:12px;padding:3px 8px;border:1px solid #b9c3eb;border-radius:14px;background:#fff;color:#2b3aa8;cursor:pointer}
 .nt-cbox .nt-chips button:hover{background:#eef0fa}
+/* স্মার্ট টাইট: ১ পাতার চেয়ে সামান্য বড় হলে ফন্ট ছোট না করে ফাঁকা জায়গা কমায় */
+.sheet.nt.nt-tight{padding:9mm 11mm 7mm;line-height:1.4}
+.sheet.nt.nt-tight .nt-hd{padding-bottom:6px;margin-bottom:5px}
+.sheet.nt.nt-tight .nt-ttl{margin:10px 0 8px}
+.sheet.nt.nt-tight .nt-sub{margin:10px 0 6px}
+.sheet.nt.nt-tight .nt-ref{margin:2px 0 8px;padding:6px 10px;line-height:1.55}
+.sheet.nt.nt-tight .nt-body{line-height:1.62;font-size:14px;min-height:0}
+.sheet.nt.nt-tight .sg{margin-top:26px}
+.sheet.nt.nt-tight .nt-ft{margin-top:12px;padding:6px 8px 4px}
+/* স্বাক্ষর ও অনুলিপি একসাথে রাখা — একা কোনোটি পরের পাতায় যাবে না */
+.sheet.nt .nt-end{break-inside:avoid;page-break-inside:avoid;margin-top:auto}
+/* একাধিক পাতায় পূর্ণ বর্ডার ও সুন্দর ব্যালান্স */
+.sheet.nt.nt-multi{box-decoration-break:clone;-webkit-box-decoration-break:clone;display:block;min-height:0}
+.sheet.nt.nt-multi .nt-body{min-height:0;line-height:1.85}
+.sheet.nt.nt-multi .nt-end{margin-top:24px}
 @media print{
   .nsheet.pb{page-break-after:always;break-after:page}
   .nt-adv{display:none!important}
@@ -446,7 +461,7 @@ ${FOOT}</div>`;
     } catch (e) { alert('হয়নি: ' + e.message); }
   };
 
-  /* একটি নোটিশের ছাপার পাতা */
+/* একটি নোটিশের ছাপার পাতা */
   function sheet(n, pg) {
     const copyTxt = n.copy !== undefined ? String(n.copy).trim() : DEFAULT_COPY;
     const ft = copyHtml(copyTxt, n.copyStyle || 'num');
@@ -457,8 +472,8 @@ ${n.cancelled ? '<div class="nt-can">[ বাতিলকৃত নোটিশ 
 <div class="nt-sub"><b>বিষয়: ${esc(n.title)}</b> <small>(${targetL(n)})</small></div>
 ${refHtml(n.ref)}
 <div class="nt-body">${bodyHtml(n.body)}</div>
-${sgx([['সহকারী প্রধান শিক্ষক', S.cfg.asst, S.cfg.asstSig], ['প্রধান শিক্ষক', S.cfg.head, S.cfg.headSig]])}
-${ft}${pg ? `<div class="nt-pg">পৃষ্ঠা ${bn(pg.n)} / ${bn(pg.t)}</div>` : ''}</div>`;
+<div class="nt-end">${sgx([['সহকারী প্রধান শিক্ষক', S.cfg.asst, S.cfg.asstSig], ['প্রধান শিক্ষক', S.cfg.head, S.cfg.headSig]])}${ft}</div>
+${pg ? `<div class="nt-pg">পৃষ্ঠা ${bn(pg.n)} / ${bn(pg.t)}</div>` : ''}</div>`;
   }
 
   /* রেজিস্টার: কভার পাতা + সূচি পাতা(গুলো) + প্রতিটি নোটিশ আলাদা পাতায়, পৃষ্ঠা নম্বরসহ */
@@ -582,12 +597,26 @@ ${f.inHouse ? '' : `<div style="margin-top:10px"><label>কোন কোন শ�
   };
 
   /* প্রিন্টের আগে প্রতিটি পাতা সুন্দরভাবে আঁটিয়ে নেওয়া */
-  function nFit(on) {
+ function nFit(on) {
     const L = document.querySelectorAll('.nsheet');
-    L.forEach(e => { e.style.zoom = ''; e.style.width = ''; e.style.maxWidth = ''; e.style.margin = ''; e.style.pageBreakAfter = ''; e.style.minHeight = ''; });
+    L.forEach(e => {
+      e.classList.remove('nt-tight', 'nt-multi');
+      e.style.zoom = ''; e.style.width = ''; e.style.maxWidth = '';
+      e.style.margin = ''; e.style.pageBreakAfter = ''; e.style.minHeight = '';
+    });
     if (!on) return;
     setPageRule(activePageMode());
     const mm = 96 / 25.4;
+    const calcZoom = (e, pw, ph) => {
+      let z = 1;
+      for (let k = 0; k < 6; k++) {
+        e.style.zoom = ''; e.style.minHeight = ''; e.style.width = (pw / z) + 'px';
+        const h = e.scrollHeight, nz = Math.min(1, ph / h * 0.99);
+        if (Math.abs(nz - z) < 0.002) return nz;
+        z = nz;
+      }
+      return z;
+    };
     L.forEach((e, i) => {
       const pm = e.getAttribute('data-pm') || 'auto';
       const isLegal = pm === 'legal';
@@ -595,29 +624,43 @@ ${f.inHouse ? '' : `<div style="margin-top:10px"><label>কোন কোন শ�
       const ph = (isLegal ? 331.6 : 273) * mm * 0.985;
       e.style.maxWidth = 'none';
       e.style.margin = '0';
+
+      // জোরপূর্বক একাধিক পাতা (a4-2)
       if (pm === 'a4-2') {
+        e.classList.add('nt-multi');
         e.style.width = pw + 'px';
         e.style.zoom = '1';
-        e.style.minHeight = '0';
         if (i == L.length - 1) e.style.pageBreakAfter = 'auto';
         return;
       }
-      let z = 1;
-      for (let k = 0; k < 6; k++) {
-        e.style.zoom = ''; e.style.minHeight = ''; e.style.width = (pw / z) + 'px';
-        const h = e.scrollHeight, nz = Math.min(1, ph / h * 0.99);
-        if (Math.abs(nz - z) < 0.002) { z = nz; break; }
-        z = nz;
-      }
-      if (z < MIN_ZOOM) {
-        e.style.width = pw + 'px';
-        e.style.zoom = '1';
-        e.style.minHeight = '0';
-      } else {
+
+      // ধাপ ১: স্বাভাবিক স্পেসিংয়ে ১ পাতায় বসে কি না দেখুন
+      let z = calcZoom(e, pw, ph);
+      if (z >= 0.88) {
         e.style.width = (pw / z) + 'px';
         e.style.zoom = z;
         e.style.minHeight = (ph / z) + 'px';
+        if (i == L.length - 1) e.style.pageBreakAfter = 'auto';
+        return;
       }
+
+      // ধাপ ২: সামান্য বড় হলে লেখা ছোট না করে আগে ফাঁকা জায়গা কমান (nt-tight)
+      e.classList.add('nt-tight');
+      z = calcZoom(e, pw, ph);
+      if (z >= MIN_ZOOM) {
+        e.style.width = (pw / z) + 'px';
+        e.style.zoom = z;
+        e.style.minHeight = (ph / z) + 'px';
+        if (i == L.length - 1) e.style.pageBreakAfter = 'auto';
+        return;
+      }
+
+      // ধাপ ৩: সত্যিই অনেক বড় হলে ২ পাতায় নিন, তবে প্রতি পাতায় পূর্ণ বর্ডারসহ
+      e.classList.remove('nt-tight');
+      e.classList.add('nt-multi');
+      e.style.width = pw + 'px';
+      e.style.zoom = '1';
+      e.style.minHeight = '0';
       if (i == L.length - 1) e.style.pageBreakAfter = 'auto';
     });
   }
