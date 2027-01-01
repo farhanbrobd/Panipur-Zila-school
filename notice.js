@@ -55,7 +55,11 @@
     memoMode: 'auto', memo: '', pageMode: 'auto'
   });
   const autoMemo = (date, serial) => (S.cfg.pre ? S.cfg.pre + '/' : '') + 'নোটিশ/' + bn((date || tdy()).slice(0, 4)) + '/' + bn(String(serial).padStart(3, '0'));
-  const nextSerial = () => NC.list.reduce((m, n) => Math.max(m, n.serial || 0), 0) + 1;
+  const yr4 = d => String(d || tdy()).slice(0, 4);
+const nextSerial = d => NC.list.reduce((m, n) => yr4(n.date) === yr4(d) ? Math.max(m, n.serial || 0) : m, 0) + 1;
+const byNew = (a, b) => yr4(b.date).localeCompare(yr4(a.date)) || (b.serial || 0) - (a.serial || 0);
+NC.year = yr4();
+window.nYear = y => { NC.year = y; render(); };
 
   /* ===== ইনলাইন ফরম্যাটিং: escape করার পরে নিরাপদ বোল্ড (**...**) ও হাইলাইট (==...==) ===== */
   function fmtInline(s) {
@@ -253,7 +257,7 @@ ${FOOT}</div>`;
   async function nLoad() {
     try {
       const q = await COLL().get();
-      NC.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.serial || 0) - (a.serial || 0));
+     NC.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort(byNew);
       /* যদি CO('notices') খালি থাকে, তবে publishedMeta/notices থেকে নিরাপদে পড়ে দেখাবে */
       if (!NC.list.length) {
         const pub = await DB.collection('publishedMeta').doc('notices').get();
@@ -416,7 +420,7 @@ ${FOOT}</div>`;
     const f = NC.form; if (!f) return;
     if (!f.title.trim() || !f.body.trim()) return alert('বিষয় ও নোটিশের লেখা দিন');
     if (!f.inHouse && !norm(f.cls).length) return alert('অন্তত একটি শ্রেণি নির্বাচন করুন');
-    const serial = nextSerial();
+    const serial = nextSerial(f.date);
     let memo = '';
     if (f.memoMode == 'auto') memo = autoMemo(f.date, serial);
     else if (f.memoMode == 'manual') { memo = (f.memo || '').trim(); if (!memo) return alert('স্মারক নম্বর লিখুন (অথবা "স্মারক নম্বর থাকবে না" বেছে নিন)'); }
@@ -440,7 +444,7 @@ ${FOOT}</div>`;
     };
     try {
       await COLL().doc(id).set(rec);
-      NC.list.unshift(rec);
+      NC.list.unshift(rec); NC.list.sort(byNew); NC.year = yr4(rec.date);
       let m = '';
       if (rec.inHouse) m = 'ইন-হাউস নোটিশ (শুধুমাত্র শিক্ষকদের জন্য) — মূল ওয়েবসাইটে প্রকাশিত হয়নি।';
       else { try { m = await nPub(); } catch (e) { m = 'ওয়েবসাইটে প্রকাশ হয়নি: ' + e.message; } }
@@ -478,11 +482,11 @@ ${pg ? `<div class="nt-pg">পৃষ্ঠা ${bn(pg.n)} / ${bn(pg.t)}</div>` :
 
   /* রেজিস্টার: কভার পাতা + সূচি পাতা(গুলো) + প্রতিটি নোটিশ আলাদা পাতায়, পৃষ্ঠা নম্বরসহ */
   function regHtml() {
-    const rows = NC.list.slice().sort((a, b) => a.serial - b.serial), PER = 14;
+   const rows = NC.list.filter(n => yr4(n.date) === NC.year).sort((a, b) => a.serial - b.serial), PER = 14;
     const C = Math.max(1, Math.ceil(rows.length / PER)), T = 1 + C + rows.length, live = rows.filter(n => !n.cancelled).length;
     const sg = sgx([['রেজিস্টার রক্ষণাবেক্ষণকারী', PR().name, PR().sig, PR().desig == null ? PREP_DESIG : PR().desig], ['সহকারী প্রধান শিক্ষক', S.cfg.asst, S.cfg.asstSig], ['প্রধান শিক্ষক', S.cfg.head, S.cfg.headSig]]);
     const y1 = rows.length ? rows[0].date.slice(0, 4) : S.cfg.year, y2 = rows.length ? rows[rows.length - 1].date.slice(0, 4) : S.cfg.year;
-    const yr = y1 == y2 ? bn(y1) : bn(y1) + '–' + bn(y2);
+    const yr = bn(NC.year);
     const info = [['ক্রমিক নম্বর', rows.length ? bn(rows[0].serial) + ' থেকে ' + bn(rows[rows.length - 1].serial) : '—'], ['সময়কাল', rows.length ? fdt(rows[0].date) + ' – ' + fdt(rows[rows.length - 1].date) : '—'], ['মোট নোটিশ', bn(rows.length) + ' টি (বলবৎ ' + bn(live) + ', বাতিল ' + bn(rows.length - live) + ')'], ['মোট পৃষ্ঠা', bn(T)]];
     if (S.cfg.eiin) info.unshift(['EIIN', bn(S.cfg.eiin)]);
     let h = `<div class="sheet nsheet nt pb" data-pm="a4"><div class="cv">
@@ -552,15 +556,17 @@ ${p == C - 1 ? sg : ''}<div class="nt-pg">পৃষ্ঠা ${bn(p + 2)} / ${bn
     let h = `<div class="card"><h3>📢 নোটিশ ও অনলাইন রেজিস্টার</h3><div class="g"><div><label>দেখুন</label><select onchange="nMode(this.value)">${opts({ new: 'নতুন নোটিশ লিখুন', reg: 'নোটিশ রেজিস্টার (অনলাইন বই)' }, NC.mode)}</select></div></div></div>`;
     if (!NC.loaded) return h + '<div class="card">রেজিস্টার লোড হচ্ছে…</div>';
     if (NC.mode == 'reg') {
-      const n = NC.list.length, C = Math.max(1, Math.ceil(n / 14));
+     const years = [...new Set([yr4(), ...NC.list.map(x => yr4(x.date))])];
+const n = NC.list.filter(x => yr4(x.date) === NC.year).length, C = Math.max(1, Math.ceil(n / 14));
+h += `<div class="card"><label>কোন বছরের রেজিস্টার</label><select onchange="nYear(this.value)">${opts(Object.fromEntries(years.map(y => [y, bn(y)])), NC.year)}</select></div>`;
       return h + `<div class="card"><button class="btn" onclick="print()">🖨 রেজিস্টার ও সব নোটিশ প্রিন্ট / PDF (${bn(1 + C + n)} পৃষ্ঠা)</button> <button class="btn" onclick="nRepub()">🌐 ওয়েবসাইটে আবার প্রকাশ (স্বাক্ষর ও নকশাসহ)</button><br><small>প্রিন্ট দিলে আগে কভার পাতা, তারপর সূচি (${bn(C)}টি পাতা), তারপর প্রতিটি নোটিশ আলাদা পাতায় পৃষ্ঠা নম্বরসহ আসে। ক্রমিক নম্বর স্বয়ংক্রিয়; কোনো নোটিশ মোছা যায় না।</small></div>` + regHtml();
     }
-    h += `<div class="card"><h3>নতুন নোটিশ</h3><div class="g"><div><label>ইস্যুর তারিখ</label><input type="date" value="${esc(f.date)}" onchange="nSet('date',this.value)"></div><div><label>ধরন (ওয়েবসাইটের ফিল্টার)</label><select ${f.inHouse ? 'disabled ' : ''}onchange="nSet('cat',this.value)">${opts(CATS, f.cat)}</select></div></div>
+    h += `<div class="card"><h3>নতুন নোটিশ</h3><div class="g"><div><label>ইস্যুর তারিখ</label><input type="date" value="${esc(f.date)}" onchange="nSet('date',this.value);render()"></div><div><label>ধরন (ওয়েবসাইটের ফিল্টার)</label><select ${f.inHouse ? 'disabled ' : ''}onchange="nSet('cat',this.value)">${opts(CATS, f.cat)}</select></div></div>
     <div style="margin-top:10px;padding:8px 10px;border:1px solid var(--pri);border-radius:6px"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--fg);cursor:pointer;margin:0"><input type="checkbox" style="width:auto;accent-color:var(--pri)"${f.inHouse ? ' checked' : ''} onchange="nInHouse(this.checked)"><span><b>ইন-হাউস নোটিশ</b> (শুধুমাত্র শিক্ষকদের জন্য — ছাত্রছাত্রী বা মূল ওয়েবসাইটে যাবে না)</span></label></div>
 ${f.inHouse ? '' : `<div style="margin-top:10px"><label>কোন কোন শ্রেণির জন্য <b style="color:var(--pri)">(নির্বাচিত: ${clsL(f.cls)})</b></label>
 <div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0"><button class="btn s" onclick="nPre('all')">সব শ্রেণি</button><button class="btn s" onclick="nPre('pri')">১–৫</button><button class="btn s" onclick="nPre('sec')">মাধ্যমিক ৬–১০</button><button class="btn s" onclick="nPre('jun')">৬–৮</button><button class="btn s" onclick="nPre('top')">৯–১০</button><button class="btn s r" onclick="nPre('none')">সব মুছুন</button></div>
 <div class="g2">${ALL.map(i => `<label style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--fg)"><input type="checkbox" style="width:auto"${norm(f.cls).includes(i) ? ' checked' : ''} onchange="nCls(${i},this.checked)"> শ্রেণি ${bn(i)}</label>`).join('')}</div></div>`}
-<div class="g" style="margin-top:10px"><div><label>স্মারক নম্বর</label><select onchange="nMemoMode(this.value)">${opts({ auto: 'স্বয়ংক্রিয় (ডিফল্ট)', manual: 'নিজে লিখব', none: 'স্মারক নম্বর থাকবে না' }, f.memoMode)}</select></div>${f.memoMode == 'manual' ? `<div><label>স্মারক নম্বর লিখুন</label><input value="${esc(f.memo)}" placeholder="যেমন: পিজেএস/২০২৬/১২৫" onchange="nSet('memo',this.value)"></div>` : f.memoMode == 'auto' ? `<div><label>স্বয়ংক্রিয় নম্বর (ইস্যুর সময় বসবে)</label><input disabled value="${esc(autoMemo(f.date, nextSerial()))}"></div>` : ''}</div>
+<div class="g" style="margin-top:10px"><div><label>স্মারক নম্বর</label><select onchange="nMemoMode(this.value)">${opts({ auto: 'স্বয়ংক্রিয় (ডিফল্ট)', manual: 'নিজে লিখব', none: 'স্মারক নম্বর থাকবে না' }, f.memoMode)}</select></div>${f.memoMode == 'manual' ? `<div><label>স্মারক নম্বর লিখুন</label><input value="${esc(f.memo)}" placeholder="যেমন: পিজেএস/২০২৬/১২৫" onchange="nSet('memo',this.value)"></div>` : f.memoMode == 'auto' ? `<div><label>স্বয়ংক্রিয় নম্বর (ইস্যুর সময় বসবে)</label><input disabled value="${esc(autoMemo(f.date, nextSerial(f.date)))}"></div>` : ''}</div>
 <label style="margin-top:10px">বিষয় (শিরোনাম)</label><input id="ntitle" value="${esc(f.title)}" onchange="nSet('title',this.value)">
 <label style="margin-top:10px">সূত্র <small>(ঐচ্ছিক — মাউশি / মন্ত্রণালয় / বোর্ডের স্মারক নং; ছাপার পাতায় হাইলাইট বক্সে দেখাবে)</small></label>
 <textarea id="nref" rows="2" onchange="nSet('ref',this.value)" placeholder="যেমন: মাধ্যমিক ও উচ্চ শিক্ষা অধিদপ্তরের স্মারক নং: ৩৭.০২.০০০০..., তারিখ: ...">${esc(f.ref || '')}</textarea>
@@ -588,7 +594,7 @@ ${f.inHouse ? '' : `<div style="margin-top:10px"><label>কোন কোন শ�
 <p style="font-size:13px">${S.cfg.headSig ? '✔' : '⚠'} প্রধান শিক্ষকের স্বাক্ষর ${S.cfg.headSig ? 'পাওয়া গেছে' : 'আপলোড করা নেই (রুটিন ও সেটিংস → শিক্ষকদের নাম ও স্বাক্ষর)'} &nbsp; ${S.cfg.asstSig ? '✔' : '⚠'} সহকারী প্রধান শিক্ষকের স্বাক্ষর ${S.cfg.asstSig ? 'পাওয়া গেছে' : 'আপলোড করা নেই'}</p>
 <p><button class="btn" onclick="nIssue()">✔ ইস্যু করুন ও রেজিস্টারে তুলুন</button> <small>${f.inHouse ? 'ইস্যু করলে শুধু রেজিস্টারে উঠবে ও ছাপার পাতা নিচে আসবে (ওয়েবসাইটে প্রকাশ হবে না)।' : 'ইস্যু করলে প্রধান ও সহকারী প্রধান শিক্ষকের স্বাক্ষরসহ ছাপার পাতা নিচে আসবে এবং মূল ওয়েবসাইটে প্রকাশ হবে।'}</small></p></div>`;
     if (NC.prev && (f.title || f.body)) {
-      const memo = f.memoMode == 'auto' ? autoMemo(f.date, nextSerial()) : f.memoMode == 'manual' ? f.memo : '';
+      const memo = f.memoMode == 'auto' ? autoMemo(f.date, nextSerial(f.date)) : f.memoMode == 'manual' ? f.memo : '';
       h += `<div class="card"><b>প্রিভিউ</b> <small>(ইস্যুর আগে কেমন দেখাবে)</small><div id="n-fit-msg" class="nt-adv" data-pm="${esc(f.pageMode || 'auto')}">পাতার মাপ যাচাই হচ্ছে…</div></div>` + sheet({ title: f.title, ref: f.ref, body: f.body, date: f.date, cls: f.cls, inHouse: f.inHouse, copy: f.copy, copyStyle: f.copyStyle, memo, pageMode: f.pageMode });
     }
     if (v) h += `<div class="card"><div class="g"><div><label>কপির সংখ্যা (সব শ্রেণির জন্য)</label><input type="number" min="1" max="60" value="${NC.copies}" onchange="nCop(this.value)"></div><div><label>অনুলিপির ধরন</label><select onchange="nCopyStyle(this.value,'${v.id}')">${opts(COPY_STYLES, v.copyStyle || 'num')}</select></div><div><label>পেজ সাইজ / লেআউট</label><select onchange="nPageMode(this.value,'${v.id}')">${opts(PAGE_MODES, v.pageMode || 'auto')}</select></div><div><label>&nbsp;</label><button class="btn" onclick="print()">🖨 প্রিন্ট (${bn(NC.copies)} কপি)</button></div></div><div id="n-fit-msg" class="nt-adv" data-pm="${esc(v.pageMode || 'auto')}" data-id="${v.id}">পাতার মাপ যাচাই হচ্ছে…</div></div>` + Array.from({ length: NC.copies }, () => sheet(v)).join('');
